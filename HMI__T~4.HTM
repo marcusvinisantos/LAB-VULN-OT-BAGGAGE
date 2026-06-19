@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- No projeto: hmi/templates/logs.html -->
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <title>HMI - Logs de eventos</title>
+  <style>
+    body { font-family:sans-serif; background:#0b1f33; color:#eee; padding:20px; }
+    a { color:#f5a623; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; }
+    th,td { border-bottom:1px solid #234; padding:6px 8px; text-align:left; font-size:13px; }
+  </style>
+</head>
+<body>
+  <p><a href="/dashboard">&larr; Painel</a></p>
+  <h2>Logs de eventos (HMI)</h2>
+  <table>
+    <tr><th>Data/hora</th><th>Usuario</th><th>Acao</th></tr>
+    {% for r in rows %}
+      <tr><td>{{ r.ts }}</td><td>{{ r.user }}</td><td>{{ r.action }}</td></tr>
+    {% endfor %}
+  </table>
+</body>
+</html>

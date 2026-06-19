@@ -1,0 +1,37 @@
+# ============================================================================
+#  Laboratorio OT - Sistema de Bagagens (Cenario 2)
+#  Sobe o PLC (Modbus) e a HMI (web) numa rede isolada.
+#  -> No projeto: docker-compose.yml (raiz)
+#
+#  Uso:
+#    docker compose up --build
+#    HMI:  http://localhost:8080   (login: admin / admin)
+#    PLC:  modbus tcp em localhost:5020
+#
+#  AVISO: ambiente deliberadamente vulneravel. Mantenha isolado.
+# ============================================================================
+services:
+  plc:
+    build: ./plc
+    container_name: ot_plc
+    ports:
+      - "5020:5020"      # exposto so para o lab; remova para isolar mais
+    networks:
+      - otlab
+
+  hmi:
+    build: ./hmi
+    container_name: ot_hmi
+    environment:
+      - PLC_HOST=plc
+      - PLC_PORT=5020
+    ports:
+      - "8080:8080"
+    depends_on:
+      - plc
+    networks:
+      - otlab
+
+networks:
+  otlab:
+    driver: bridge

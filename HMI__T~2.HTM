@@ -1,0 +1,91 @@
+<!doctype html>
+<!-- No projeto: hmi/templates/dashboard.html -->
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <title>HMI Bagagens - Painel</title>
+  <meta http-equiv="refresh" content="3">
+  <style>
+    body { font-family:sans-serif; background:#0b1f33; color:#eee; margin:0; }
+    header { background:#13314f; padding:10px 20px; display:flex;
+             justify-content:space-between; align-items:center; }
+    nav a { color:#f5a623; margin-left:14px; text-decoration:none; }
+    .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; padding:20px; }
+    .card { background:#13314f; border-radius:8px; padding:14px; }
+    .card .v { font-size:26px; font-weight:bold; }
+    .alarm { background:#5a1320; }
+    .fault { background:#7a1010; }
+    .controls { padding:0 20px 20px; }
+    .controls form { display:inline-block; margin:6px 10px 6px 0;
+                     background:#13314f; padding:10px; border-radius:6px; }
+    button { background:#f5a623; border:none; padding:6px 10px; border-radius:4px;
+             cursor:pointer; font-weight:bold; }
+    .danger button { background:#e04848; color:#fff; }
+    input,select { padding:5px; border-radius:4px; border:none; }
+    code { color:#7fd1ff; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Sistema de Manuseio de Bagagens - Terminal 1</strong>
+    <nav>
+      <span>Operador: <code>{{ user }}</code></span>
+      <a href="/logs">Logs</a>
+      <a href="/logout">Sair</a>
+    </nav>
+  </header>
+
+  {% if state.error %}
+    <p style="color:#ff6b6b;padding:0 20px;">PLC offline: {{ state.error }}</p>
+  {% endif %}
+
+  <div class="grid">
+    <div class="card"><div>Velocidade</div><div class="v">{{ state.speed }}%</div></div>
+    <div class="card"><div>Limite seguranca</div><div class="v">{{ state.speed_limit }}</div></div>
+    <div class="card"><div>Esteira</div><div class="v">{{ 'RODANDO' if state.run else 'PARADA' }}</div></div>
+    <div class="card"><div>Scanner raio-X</div><div class="v">
+      {% if state.scanner == 0 %}OFF{% elif state.scanner == 1 %}NORMAL{% else %}BYPASS{% endif %}
+    </div></div>
+    <div class="card"><div>Temp. motor</div><div class="v">{{ state.temp }} C</div></div>
+    <div class="card"><div>Bagagens</div><div class="v">{{ state.bags }}</div></div>
+    <div class="card"><div>Inspecao 2a</div><div class="v">{{ state.secondary }}</div></div>
+    <div class="card"><div>Desviador 2</div><div class="v">{{ state.div2 }}</div></div>
+    <div class="card"><div>E-STOP</div><div class="v">{{ 'ATIVO' if state.estop else '-' }}</div></div>
+    <div class="card"><div>Override manut.</div><div class="v">{{ 'ON' if state.maint_override else 'OFF' }}</div></div>
+    <div class="card {{ 'alarm' if state.alarm else '' }}"><div>Alarme</div>
+      <div class="v">{{ 'SIRENE' if state.alarm else 'OK' }}</div></div>
+    <div class="card {{ 'fault' if state.fault else '' }}"><div>Motor</div>
+      <div class="v">{{ 'FALHA' if state.fault else 'OK' }}</div></div>
+  </div>
+
+  <div class="controls">
+    <form method="post" action="/control">
+      <input type="hidden" name="action" value="speed">
+      <label>Velocidade: <input type="number" name="value" min="0" max="100" value="{{ state.speed }}"></label>
+      <button>Definir</button>
+    </form>
+
+    <form method="post" action="/control">
+      <input type="hidden" name="action" value="run">
+      <input type="hidden" name="value" value="{{ 0 if state.run else 1 }}">
+      <button>{{ 'Parar' if state.run else 'Ligar' }} esteira</button>
+    </form>
+
+    <form method="post" action="/control">
+      <input type="hidden" name="action" value="scanner">
+      <select name="value">
+        <option value="0">Scanner OFF</option>
+        <option value="1">Scanner NORMAL</option>
+        <option value="2">Scanner BYPASS</option>
+      </select>
+      <button>Aplicar</button>
+    </form>
+
+    <form method="post" action="/control" class="danger">
+      <input type="hidden" name="action" value="estop">
+      <input type="hidden" name="value" value="1">
+      <button>PARADA DE EMERGENCIA</button>
+    </form>
+  </div>
+</body>
+</html>
