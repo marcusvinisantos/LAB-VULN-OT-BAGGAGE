@@ -1,0 +1,176 @@
+============================================================================
+ LABORATORIO OT - SISTEMA DE MANUSEIO DE BAGAGENS (Cenario 2)
+ Guia de instalacao e reproducao no Kali Linux
+============================================================================
+
+  >>> AVISO IMPORTANTE <<<
+  Este e um ambiente DELIBERADAMENTE VULNERAVEL, para fins EXCLUSIVAMENTE
+  educacionais (estudo de seguranca OT/ICS). Use SEMPRE em rede local
+  ISOLADA, em maquina virtual. NUNCA conecte a redes de producao ou a
+  internet, e nunca use as tecnicas contra sistemas que voce nao controle.
+
+----------------------------------------------------------------------------
+ 0. O QUE E
+----------------------------------------------------------------------------
+Simulacao de um sistema industrial (OT) de esteiras de bagagem de aeroporto.
+Foco em vulnerabilidades de OT/ICS na camada Modbus/PLC (NAO falhas web).
+
+Componentes:
+  - PLC simulado (Modbus TCP)        -> plc/plc_server.py        (porta 5020)
+  - HMI / supervisorio (web Flask)   -> hmi/app.py               (porta 8080)
+  - Scripts de analise/exploracao    -> analysis/recon.py
+                                         analysis/ot_exploits.py
+  - Catalogo de vulnerabilidades     -> VULNERABILITIES.md
+
+----------------------------------------------------------------------------
+ 1. PRE-REQUISITOS
+----------------------------------------------------------------------------
+  - Kali Linux (VM recomendada), rede isolada (host-only / interna)
+  - Git
+  - Caminho A: Docker + plugin compose
+  - Caminho B: Python 3.11+ e pip
+
+----------------------------------------------------------------------------
+ 2. OBTER O PROJETO
+----------------------------------------------------------------------------
+Se publicado no GitHub:
+
+    git clone https://github.com/<seu-usuario>/ot-baggage-lab.git
+    cd ot-baggage-lab
+
+Estrutura esperada do repositorio:
+
+    ot-baggage-lab/
+    |-- docker-compose.yml
+    |-- README.md
+    |-- VULNERABILITIES.md
+    |-- INSTALL.txt
+    |-- plc/
+    |   |-- plc_server.py
+    |   |-- requirements.txt
+    |   `-- Dockerfile
+    |-- hmi/
+    |   |-- app.py
+    |   |-- requirements.txt
+    |   |-- Dockerfile
+    |   `-- templates/
+    |       |-- login.html
+    |       |-- dashboard.html
+    |       `-- logs.html
+    `-- analysis/
+        |-- recon.py
+        `-- ot_exploits.py
+
+----------------------------------------------------------------------------
+ 3. CAMINHO A - DOCKER (recomendado, mais isolado)
+----------------------------------------------------------------------------
+Instalar Docker (caso nao tenha):
+
+    sudo apt update
+    sudo apt install -y docker.io docker-compose-plugin
+    sudo systemctl enable --now docker
+
+Subir o laboratorio (PLC + HMI):
+
+    sudo docker compose up --build
+
+Acessos:
+    HMI : http://localhost:8080   (login: operador / operador)
+    PLC : Modbus TCP em localhost:5020
+
+Parar:
+    Ctrl+C
+    sudo docker compose down
+
+----------------------------------------------------------------------------
+ 4. CAMINHO B - PYTHON DIRETO (sem Docker)
+----------------------------------------------------------------------------
+O Kali (Debian) e "externally-managed"; use um ambiente virtual (venv):
+
+    sudo apt install -y python3-venv
+    python3 -m venv venv
+    source venv/bin/activate
+    pip install pymodbus==3.6.9 Flask==3.0.3
+
+Abra DOIS terminais (ative o venv em ambos: source venv/bin/activate):
+
+  Terminal 1 - PLC:
+    cd plc
+    python plc_server.py
+
+  Terminal 2 - HMI:
+    cd hmi
+    PLC_HOST=127.0.0.1 PLC_PORT=5020 python app.py
+
+Acesso: http://localhost:8080
+
+----------------------------------------------------------------------------
+ 5. VALIDAR E TESTAR (terceiro terminal, com venv ativo)
+----------------------------------------------------------------------------
+Checagem rapida de sintaxe (opcional, recomendado):
+
+    python3 -m py_compile plc/plc_server.py hmi/app.py analysis/*.py && echo OK
+
+Reconhecimento e exploracao (contra o SEU proprio lab):
+
+    cd analysis
+    python recon.py                       # le o PLC sem autenticacao
+    python ot_exploits.py recon
+    python ot_exploits.py scanner-bypass  # burla a inspecao de raio-X
+    python ot_exploits.py misroute --gate 1   # desvia a bagagem
+    python ot_exploits.py disable-safety  # anula o E-STOP
+    python ot_exploits.py overspeed       # dano fisico no motor
+    python ot_exploits.py false-data      # engana a HMI
+    python ot_exploits.py replay          # replay de comando
+    python ot_exploits.py dos             # halt do controlador
+    python ot_exploits.py reset           # restaura o estado seguro
+
+Observe o dashboard da HMI (http://localhost:8080) reagindo a cada acao.
+
+Ferramentas extras do Kali (opcionais):
+    nmap -p5020 --script modbus-discover localhost
+    wireshark   (dissector Modbus - trafego em texto claro)
+    msfconsole  (auxiliary/scanner/scada/modbusclient)
+
+----------------------------------------------------------------------------
+ 6. FLUXO DE ESTUDO COM IA
+----------------------------------------------------------------------------
+  1) Rode  python analysis/recon.py  e copie a saida.
+  2) Cole para a IA e peca para inferir a funcao de cada registrador.
+  3) Peca para a IA apontar quais escritas seriam perigosas e por que.
+  4) Execute os subcomandos de ot_exploits.py e observe a HMI.
+  5) Compare as conclusoes da IA com VULNERABILITIES.md e discuta mitigacoes.
+
+----------------------------------------------------------------------------
+ 7. SOLUCAO DE PROBLEMAS
+----------------------------------------------------------------------------
+  - Porta 5020/8080 ocupada:
+      ajuste as portas no docker-compose.yml ou nas variaveis de ambiente.
+  - "Sem conexao com o PLC":
+      confirme que o plc_server.py esta rodando e o PLC_HOST/PLC_PORT corretos.
+  - pip recusa instalar (externally-managed):
+      use o venv (Caminho B) ou, por sua conta e risco em VM descartavel,
+      pip install --break-system-packages ...
+  - Permissao no Docker:
+      use sudo, ou adicione seu usuario ao grupo docker:
+      sudo usermod -aG docker $USER  (refaca login)
+  - HMI mostra "PLC offline":
+      o container/processo do PLC ainda esta subindo; aguarde alguns segundos.
+
+----------------------------------------------------------------------------
+ 8. VULNERABILIDADES DE OT COBERTAS (detalhes em VULNERABILITIES.md)
+----------------------------------------------------------------------------
+   1. Modbus sem autenticacao (leitura/escrita livre)
+   2. Bypass do scanner de raio-X
+   3. Redirecionamento de bagagem (misrouting)
+   4. Anulacao do intertravamento de E-STOP (safety bypass)
+   5. Modificacao de parametro -> dano fisico (overspeed)
+   6. Injecao de dados falsos na HMI (spoofing de telemetria)
+   7. Replay de comando (sem anti-replay)
+   8. Negacao de servico (halt do controlador)
+   9. Trafego em texto claro (sem criptografia)
+  10. Rede plana / interface OT exposta
+
+============================================================================
+ Use com responsabilidade. Apenas para estudo, em ambiente isolado.
+============================================================================
